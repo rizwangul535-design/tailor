@@ -14,62 +14,53 @@ describe('Auth Integration Tests', () => {
     jest.clearAllMocks();
   });
 
-  it('should activate a license successfully if it does not exist (dev auto-provisioning)', async () => {
+  it('should reject an unknown license', async () => {
     (LicenseModel.findOne as jest.Mock).mockResolvedValue(null);
-    (LicenseModel.create as jest.Mock).mockResolvedValue({
-      licenseKey: 'TEST-KEY',
-      tenantId: 'tenant_TESTKEY',
-      plan: 'monthly',
-      status: 'ACTIVE',
-      activeDeviceId: 'device-1'
-    });
 
     const res = await request(app).post('/api/auth/activate').send({
       licenseKey: 'TEST-KEY',
-      deviceId: 'device-1'
+      password: 'secret'
     });
 
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.tenantId).toBe('tenant_TESTKEY');
-  });
-
-  it('should reject activation if active on another device', async () => {
-    (LicenseModel.findOne as jest.Mock).mockResolvedValue({
-      licenseKey: 'TEST-KEY',
-      tenantId: 'tenant_TESTKEY',
-      activeDeviceId: 'device-1',
-      activeDeviceName: 'Phone'
-    });
-
-    const res = await request(app).post('/api/auth/activate').send({
-      licenseKey: 'TEST-KEY',
-      deviceId: 'device-2' // Different device
-    });
-
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
-    expect(res.body.isAlreadyActive).toBe(true);
   });
 
-  it('should transfer license if confirmTransfer is true', async () => {
-    const mockSave = jest.fn();
+  it('should reject an invalid password', async () => {
     (LicenseModel.findOne as jest.Mock).mockResolvedValue({
       licenseKey: 'TEST-KEY',
       tenantId: 'tenant_TESTKEY',
-      activeDeviceId: 'device-1',
+      password: 'correct',
+      status: 'ACTIVE'
+    });
+
+    const res = await request(app).post('/api/auth/activate').send({
+      licenseKey: 'TEST-KEY',
+      password: 'wrong'
+    });
+
+    expect(res.status).toBe(401);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('should activate an available license successfully', async () => {
+    const mockSave = jest.fn().mockResolvedValue(undefined);
+    (LicenseModel.findOne as jest.Mock).mockResolvedValue({
+      licenseKey: 'TEST-KEY',
+      tenantId: 'tenant_TESTKEY',
+      password: 'secret',
+      plan: 'monthly',
+      status: 'AVAILABLE',
       save: mockSave
     });
 
     const res = await request(app).post('/api/auth/activate').send({
       licenseKey: 'TEST-KEY',
-      deviceId: 'device-2',
-      confirmTransfer: true
+      password: 'secret'
     });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.isTransferred).toBe(true);
     expect(mockSave).toHaveBeenCalled();
   });
 });
