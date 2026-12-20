@@ -52,8 +52,8 @@ app.post('/api/upload', upload.single('image'), uploadImage);
 // API Routes
 app.use('/api', apiRoutes);
 
-// Connect DB & Start Server (Local Development)
-if (process.env.NODE_ENV !== 'production') {
+// Connect DB & Start Server (skip listen only on Vercel serverless)
+if (!process.env.VERCEL) {
   connectDB().then(() => {
     app.listen(PORT, () => {
       console.log(`[Backend] Server running on port ${PORT}`);
